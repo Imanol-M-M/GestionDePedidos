@@ -31,29 +31,32 @@ export type Order = {
   code: string
   client: string
   address: string
-  /** fecha de entrega en formato YYYY-MM-DD */
+  /** fecha de entrega programada en formato YYYY-MM-DD */
   dueDate: string
   dueTime: string
   items: OrderItem[]
   status: OrderStatus
-  /** quién registró/creó el pedido */
+  /** quién registró/creó el pedido y cuándo */
   createdBy?: string
+  createdAt?: string
   /** true cuando se entregó sin tener todos los productos apartados */
   partial: boolean
   /** trabajador que registró la entrega */
   deliveredBy?: string
   /** fecha/hora de la entrega final (validada o completa) */
   deliveredAt?: string
-  /** trabajador que solicitó la entrega parcial (requiere validación) */
+  /** trabajador que solicitó la entrega parcial y cuándo */
   requestedBy?: string
-  /** trabajador que validó la entrega parcial (debe ser distinto al que la solicitó) */
+  requestedAt?: string
+  /** trabajador que validó la entrega parcial y cuándo */
   validatedBy?: string
   validatedAt?: string
   /** justificación obligatoria al solicitar la cancelación */
   cancelReason?: string
-  /** trabajador que solicitó la cancelación (requiere validación) */
+  /** trabajador que solicitó la cancelación y cuándo */
   cancelRequestedBy?: string
-  /** trabajador que validó la cancelación (debe ser distinto al que la solicitó) */
+  cancelRequestedAt?: string
+  /** trabajador que validó la cancelación y cuándo */
   cancelledBy?: string
   cancelledAt?: string
 }

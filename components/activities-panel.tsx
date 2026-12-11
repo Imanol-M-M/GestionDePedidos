@@ -10,13 +10,27 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Button } from  '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 type Props = {
   activities: Activity[]
@@ -34,129 +48,158 @@ export function ActivitiesPanel({ activities, onToggle, onCreate }: Props) {
   const [time, setTime] = useState('')
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium')
 
+  const handleCreate = () => {
+    if (!title.trim()) return
+
+    onCreate({
+      title: title.trim(),
+      detail: detail.trim(),
+      date,
+      time,
+      priority,
+    } as NewActivityInput)
+
+    // Limpiar formulario y cerrar el modal
+    setTitle('')
+    setDetail('')
+    setDate(todayISO)
+    setTime('')
+    setPriority('medium')
+    setOpen(false)
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-  <div>
-    <h2 className="text-lg font-semibold text-foreground">
-      Actividades del día
-    </h2>
-    <p className="text-sm text-muted-foreground">
-      {done.length} de {activities.length} completadas
-    </p>
-  </div>
-
-  <div className="flex items-center gap-2">
-    <Dialog open={open} onOpenChange={setOpen}>
-     <DialogTrigger
-     render={
-      <Button type='button' className="gap-1.5">
-        <Plus className='size-4' aria-hidden="true"/>
-        Nueva actividad
-      </Button>
-     } />
-
-     <DialogContent className="sm:max-w-lg">
-      <DialogHeader>
-        <DialogTitle>Nueva Actividad</DialogTitle>
-        <DialogDescription>
-          Complete los datos de la actividad que deseas programar,
-        </DialogDescription>
-      </DialogHeader>
-     </DialogContent>
-
-     <div className='grid gap-4 py-2'>
-      <div className='space-y-1.5'>
-        <Label htmlFor='activity-title'>Titulo</Label>
-        <Input
-        id="activity-title"
-        placeholder='Ej.Revisar inventario'
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}/>
-      </div>
-
-      <div className='space-y-1.5'>
-        <Label htmlFor='activity-detail'>Descripción</Label>
-        <Textarea
-        id='activity-detail'
-        placeholder='Describe lo que se debe realizar...'
-        value={detail}
-        onChange={(e)=>setDetail(e.target.value)}/>
-      </div>
-
-      <div className='grid gap-4 sm:grid-cols-2'>
-        <div className='space-y-1.5'>
-          <Label htmlFor='activity-date'>Fecha</Label>
-          <Input
-          id="activity-date"
-          type='date'
-          value={date}
-          onChange={(e)=>setDate(e.target.value)}/>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">
+            Actividades del día
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {done.length} de {activities.length} completadas
+          </p>
         </div>
-      </div>
 
-     <div className='space-y-1.5'>
-      <Label htmlFor='activity-time'>Hora</Label>
-      <Input
-      id='activity-time'
-      type='time'
-      value={time}
-      onChange={(e)=>setTime(e.target.value)}/>
-     </div>   
+        <div className="flex items-center gap-2">
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={
+                <Button type='button' className="gap-1.5">
+                <Plus className='size-4' aria-hidden="true"/>
+                  Nueva actividad
+                </Button>} />
 
-     <div className="space-y-1.5">
-        <Label htmlFor="activity-priority">Prioridad</Label>
+            {/* Todo el contenido del formulario debe ir DENTRO de DialogContent */}
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Nueva Actividad</DialogTitle>
+                <DialogDescription>
+                  Complete los datos de la actividad que deseas programar.
+                </DialogDescription>
+              </DialogHeader>
 
-       <Select
-          value={priority}
-          onValueChange={(value) => {
-            if (
-              value === 'low' ||
-              value === 'medium' ||
-              value === 'high'
-            ) {
-              setPriority(value)
-            }
-          }}
-        >
-          <SelectTrigger id="activity-priority">
-            <SelectValue placeholder="Selecciona una prioridad"/>
-          </SelectTrigger>
+              <div className="grid gap-4 py-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="activity-title">Título</Label>
+                  <Input
+                    id="activity-title"
+                    placeholder="Ej. Revisar inventario"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </div>
 
-          <SelectContent>
-            <SelectItem value="low">Baja</SelectItem>
-            <SelectItem value="medium">Media</SelectItem>
-            <SelectItem value="high">Alta</SelectItem>
-          </SelectContent>
-        </Select>
+                <div className="space-y-1.5">
+                  <Label htmlFor="activity-detail">Descripción</Label>
+                  <Textarea
+                    id="activity-detail"
+                    placeholder="Describe lo que se debe realizar..."
+                    value={detail}
+                    onChange={(e) => setDetail(e.target.value)}
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="activity-date">Fecha</Label>
+                    <Input
+                      id="activity-date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="activity-time">Hora</Label>
+                    <Input
+                      id="activity-time"
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="activity-priority">Prioridad</Label>
+                  <Select
+                    value={priority}
+                    onValueChange={(value) => {
+                      if (
+                        value === 'low' ||
+                        value === 'medium' ||
+                        value === 'high'
+                      ) {
+                        setPriority(value)
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="activity-priority">
+                      <SelectValue placeholder="Selecciona una prioridad" />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      <SelectItem value="low">Baja</SelectItem>
+                      <SelectItem value="medium">Media</SelectItem>
+                      <SelectItem value="high">Alta</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpen(false)}
+                >
+                  Cancelar
+                </Button>
+
+                <Button type="button" onClick={handleCreate}>
+                  Crear actividad
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Badge
+            variant={pending.length > 0 ? 'secondary' : 'default'}
+            className="gap-1.5"
+          >
+            {pending.length > 0 ? (
+              <>
+                <Clock className="size-3.5" aria-hidden="true" />
+                {pending.length} pendiente{pending.length === 1 ? '' : 's'}
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                Todo completado
+              </>
+            )}
+          </Badge>
         </div>
-      </div>
-
-      <DialogFooter>
-        <Button
-        type="button"
-        variant={'outline'}
-        onClick={()=> setOpen(false)}>Cancelar</Button>
-
-        <Button type='button'>Crear actividad</Button>
-      </DialogFooter>   
-    </Dialog>
-
-    <Badge
-      variant={pending.length > 0 ? 'secondary' : 'default'}
-      className="gap-1.5"
-    >
-          {pending.length > 0 ? (
-            <>
-              <Clock className="size-3.5" aria-hidden="true" />
-              {pending.length} pendiente{pending.length === 1 ? '' : 's'}
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="size-3.5" aria-hidden="true" />
-              Todo completado
-            </>
-          )}
-        </Badge>
       </div>
 
       <Card>

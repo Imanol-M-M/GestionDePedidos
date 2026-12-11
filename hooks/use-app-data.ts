@@ -104,7 +104,7 @@ export function useAppData() {
     }))
   }, [])
 
-  const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
+const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
     setState((prev) => {
       const maxCode = prev.orders.reduce((max, o) => {
         const n = Number.parseInt(o.code.replace(/\D/g, ''), 10)
@@ -128,22 +128,19 @@ export function useAppData() {
         status: 'pending',
         partial: false,
         createdBy,
+        createdAt: new Date().toISOString(),
         items,
       }
       return { ...prev, orders: [order, ...prev.orders] }
     })
   }, [])
 
-  /**
-   * Registra la entrega de un pedido.
-   * - Si todos los productos están apartados, se marca como entregado directamente.
-   * - Si falta algún producto, pasa a "pendiente de validación" por otro usuario.
-   */
   const submitDelivery = useCallback((orderId: string, user: string) => {
+    const now = new Date().toISOString()
     setState((prev) => ({
       ...prev,
       orders: prev.orders.map((o) => {
-        if (o.id !== orderId) return o
+        if (o.id !== orderId || o.status !== 'pending') return o
         const complete = o.items.every((it) => it.reserved)
         if (complete) {
           return {
@@ -151,7 +148,7 @@ export function useAppData() {
             status: 'delivered' as const,
             partial: false,
             deliveredBy: user,
-            deliveredAt: new Date().toISOString(),
+            deliveredAt: now,
           }
         }
         return {
@@ -160,23 +157,26 @@ export function useAppData() {
           partial: true,
           deliveredBy: user,
           requestedBy: user,
+          requestedAt: now,
         }
       }),
     }))
   }, [])
 
-  /** Otro usuario (distinto al que solicitó) valida la entrega parcial. */
   const validateDelivery = useCallback((orderId: string, validator: string) => {
+    const now = new Date().toISOString()
     setState((prev) => ({
       ...prev,
       orders: prev.orders.map((o) =>
-        o.id === orderId && o.status === 'pending_validation'
+        o.id === orderId &&
+        o.status === 'pending_validation' &&
+        o.requestedBy !== validator // Regla blindada en lógica, no solo en UI
           ? {
               ...o,
               status: 'delivered' as const,
               validatedBy: validator,
-              validatedAt: new Date().toISOString(),
-              deliveredAt: new Date().toISOString(),
+              validatedAt: now,
+              deliveredAt: now,
             }
           : o,
       ),
@@ -184,24 +184,16 @@ export function useAppData() {
   }, [])
 
   /** Rechaza la validación y regresa el pedido a preparación. */
-  const rejectDelivery = useCallback((orderId: string) => {
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((o) =>
-        o.id === orderId && o.status === 'pending_validation'
-          ? {
-              ...o,
-              status: 'pending' as const,
-              partial: false,
-              deliveredBy: undefined,
-              requestedBy: undefined,
-            }
-          : o,
-      ),
-    }))
-  }, [])
 
-  /** Solicita la cancelación de un pedido con justificación. Requiere validación de otro usuario. */
+const rejectDelivery = useCallback((orderId: string) => {setState((prev) => ({...prev,
+orders: prev.orders.map((o) => o.id === orderId && o.status === 'pending_validation'? {
+...o,
+status: 'pending' as const,
+partial: false,
+deliveredBy: undefined,
+requestedBy: undefined,}: o,),}))
+}, [])
+
   const requestCancellation = useCallback((orderId: string, reason: string, user: string) => {
     setState((prev) => ({
       ...prev,
@@ -212,6 +204,7 @@ export function useAppData() {
               status: 'pending_cancellation' as const,
               cancelReason: reason.trim(),
               cancelRequestedBy: user,
+              cancelRequestedAt: new Date().toISOString(),
             }
           : o,
       ),
