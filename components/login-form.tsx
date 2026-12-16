@@ -1,7 +1,7 @@
 'use client'
 
 import { type FormEvent, useState } from 'react'
-import { Flower2, Lock, User } from 'lucide-react'
+import { Eye, EyeOff, Flower2, Lock, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,6 +13,7 @@ type Props = {
 export function LoginForm({ onLogin }: Props) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function handleSubmit(e: FormEvent) {
@@ -28,9 +29,11 @@ export function LoginForm({ onLogin }: Props) {
           <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <Flower2 className="size-7" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">FloraApp</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            Girasoles y Follajes de la Baja
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Distribuidora de flores · Acceso de trabajadores
+            Control operativo de pedidos y actividades
           </p>
         </div>
 
@@ -42,7 +45,7 @@ export function LoginForm({ onLogin }: Props) {
             <Label htmlFor="username">Usuario</Label>
             <div className="relative">
               <User
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
@@ -52,7 +55,7 @@ export function LoginForm({ onLogin }: Props) {
                   setUsername(e.target.value)
                   setError(null)
                 }}
-                placeholder="imanol"
+                placeholder="Ingresa tu usuario"
                 autoComplete="username"
                 className="pl-9"
                 required
@@ -64,12 +67,12 @@ export function LoginForm({ onLogin }: Props) {
             <Label htmlFor="password">Contraseña</Label>
             <div className="relative">
               <Lock
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value)
@@ -77,26 +80,46 @@ export function LoginForm({ onLogin }: Props) {
                 }}
                 placeholder="••••"
                 autoComplete="current-password"
-                className="pl-9"
+                className="pr-10 pl-9"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
 
           {error && (
-            <p role="alert" className="text-sm font-medium text-destructive">
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+            >
               {error}
-            </p>
+            </div>
           )}
 
           <Button type="submit" className="w-full">
             Iniciar sesión
           </Button>
 
-          <p className="text-center text-xs text-muted-foreground">
-            Acceso de prueba — usuario <span className="font-medium text-foreground">imanol</span>, contraseña{' '}
-            <span className="font-medium text-foreground">123</span>
-          </p>
+          <div className="rounded-lg bg-secondary/50 p-2.5 text-center text-xs text-muted-foreground">
+            <p>
+              Supervisor: <span className="font-medium text-foreground">imanol</span> · Operador:{' '}
+              <span className="font-medium text-foreground">sofia</span>
+            </p>
+            <p className="mt-0.5">
+              Contraseña temporal: <span className="font-medium text-foreground">123</span>
+            </p>
+          </div>
         </form>
       </div>
     </main>

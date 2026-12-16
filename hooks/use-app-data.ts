@@ -1,11 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { type AppState, type Order, type OrderItem, seedState } from '@/lib/data'
-import { Input } from '@base-ui/react'
-import { title } from 'process'
+import {
+  type Activity,
+  type AppState,
+  type DeliveryType,
+  type Order,
+  type OrderItem,
+  type OrderPriority,
+  seedState,
+} from '@/lib/data'
 
-const STORAGE_KEY = 'floraapp-state-v2'
+const STORAGE_KEY = 'floraapp-state-v4'
 
 function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
@@ -13,18 +19,23 @@ function uid(prefix: string): string {
 
 export type NewOrderInput = {
   client: string
+  phone?: string
+  deliveryType: DeliveryType
   address: string
   dueDate: string
   dueTime: string
+  priority: OrderPriority
+  notes?: string
   items: { name: string; quantity: number; unit: string }[]
 }
 
 export type NewActivityInput = {
-  title : string
-  detail : string
-  date : string
-  time : string
-  priority : "low" | "medium" | "high"
+  title: string
+  detail: string
+  date: string
+  time: string
+  priority: 'low' | 'medium' | 'high'
+  assignedTo: string
 }
 
 export function useAppData() {
@@ -46,31 +57,89 @@ export function useAppData() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   }, [state, loaded])
 
-  const toggleActivity = useCallback((id: string) => {
+  const addActivity = useCallback((input: NewActivityInput, createdBy: string) => {
+    const activity: Activity = {
+      id: uid('activity'),
+      title: input.title.trim(),
+      detail: input.detail.trim(),
+      date: input.date,
+      time: input.time,
+      priority: input.priority,
+      status: 'pending',
+      assignedTo: input.assignedTo || 'Equipo',
+      createdBy,
+      createdAt: new Date().toISOString(),
+    }
+
     setState((prev) => ({
       ...prev,
-      activities: prev.activities.map((a) =>
-        a.id === id ? { ...a, done: !a.done } : a,
-      ),
+      activities: [activity, ...prev.activities],
     }))
   }, [])
 
-  const addActivity = useCallback((input: NewActivityInput) => {
-  const activity = {
-    id: uid('activity'),
-    title: input.title.trim(),
-    detail: input.detail.trim(),
-    date: input.date,
-    time: input.time,
-    priority: input.priority,
-    done: false,
-  }
+  const submitActivityForReview = useCallback(
+    (id: string, user: string, note?: string) => {
+      setState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === id && (a.status === 'pending' || a.status === 'rejected')
+            ? {
+                ...a,
+                status: 'in_review' as const,
+                completedBy: user,
+                completedAt: new Date().toISOString(),
+                completionNote: note?.trim() || undefined,
+              }
+            : a,
+        ),
+      }))
+    },
+    [],
+  )
 
-  setState((prev) => ({
-    ...prev,
-    activities: [...prev.activities, activity],
-  }))
-}, [])
+  const approveActivity = useCallback(
+    (id: string, supervisor: string, note?: string) => {
+      const now = new Date().toISOString()
+      setState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === id && a.status !== 'approved'
+            ? {
+                ...a,
+                status: 'approved' as const,
+                completedBy: a.completedBy ?? supervisor,
+                completedAt: a.completedAt ?? now,
+                reviewedBy: supervisor,
+                reviewedAt: now,
+                reviewNote: note?.trim() || undefined,
+              }
+            : a,
+        ),
+      }))
+    },
+    [],
+  )
+
+  const rejectActivity = useCallback(
+    (id: string, supervisor: string, reason: string) => {
+      if (!reason.trim()) return
+      setState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === id && a.status === 'in_review'
+            ? {
+                ...a,
+                status: 'rejected' as const,
+                reviewedBy: supervisor,
+                reviewedAt: new Date().toISOString(),
+                reviewNote: reason.trim(),
+              }
+            : a,
+        ),
+      }))
+    },
+    [],
+  )
 
   const setItemReserved = useCallback((orderId: string, itemId: string, reserved: boolean) => {
     setState((prev) => ({
@@ -104,7 +173,7 @@ export function useAppData() {
     }))
   }, [])
 
-const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
+  const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
     setState((prev) => {
       const maxCode = prev.orders.reduce((max, o) => {
         const n = Number.parseInt(o.code.replace(/\D/g, ''), 10)
@@ -122,9 +191,13 @@ const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
         id: uid('o'),
         code: `PED-${maxCode + 1}`,
         client: input.client.trim(),
-        address: input.address.trim(),
+        phone: input.phone?.trim() || undefined,
+        deliveryType: input.deliveryType,
+        address: input.deliveryType === 'pickup' ? 'Recoge en bodega' : input.address.trim(),
         dueDate: input.dueDate,
         dueTime: input.dueTime,
+        priority: input.priority,
+        notes: input.notes?.trim() || undefined,
         status: 'pending',
         partial: false,
         createdBy,
@@ -170,7 +243,7 @@ const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
       orders: prev.orders.map((o) =>
         o.id === orderId &&
         o.status === 'pending_validation' &&
-        o.requestedBy !== validator // Regla blindada en lógica, no solo en UI
+        o.requestedBy !== validator
           ? {
               ...o,
               status: 'delivered' as const,
@@ -183,16 +256,23 @@ const addOrder = useCallback((input: NewOrderInput, createdBy: string) => {
     }))
   }, [])
 
-  /** Rechaza la validación y regresa el pedido a preparación. */
-
-const rejectDelivery = useCallback((orderId: string) => {setState((prev) => ({...prev,
-orders: prev.orders.map((o) => o.id === orderId && o.status === 'pending_validation'? {
-...o,
-status: 'pending' as const,
-partial: false,
-deliveredBy: undefined,
-requestedBy: undefined,}: o,),}))
-}, [])
+  const rejectDelivery = useCallback((orderId: string) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) =>
+        o.id === orderId && o.status === 'pending_validation'
+          ? {
+              ...o,
+              status: 'pending' as const,
+              partial: false,
+              deliveredBy: undefined,
+              requestedBy: undefined,
+              requestedAt: undefined,
+            }
+          : o,
+      ),
+    }))
+  }, [])
 
   const requestCancellation = useCallback((orderId: string, reason: string, user: string) => {
     setState((prev) => ({
@@ -211,9 +291,7 @@ requestedBy: undefined,}: o,),}))
     }))
   }, [])
 
- /** Otro usuario (distinto al que solicitó) valida la cancelación. */
-const validateCancellation = useCallback(
-  (orderId: string, validator: string) => {
+  const validateCancellation = useCallback((orderId: string, validator: string) => {
     setState((prev) => ({
       ...prev,
       orders: prev.orders.map((o) =>
@@ -229,10 +307,8 @@ const validateCancellation = useCallback(
           : o,
       ),
     }))
-  },
-  [],
-)
-  /** Rechaza la cancelación y regresa el pedido a preparación. */
+  }, [])
+
   const rejectCancellation = useCallback((orderId: string) => {
     setState((prev) => ({
       ...prev,
@@ -243,6 +319,7 @@ const validateCancellation = useCallback(
               status: 'pending' as const,
               cancelReason: undefined,
               cancelRequestedBy: undefined,
+              cancelRequestedAt: undefined,
             }
           : o,
       ),
@@ -254,8 +331,10 @@ const validateCancellation = useCallback(
   return {
     state,
     loaded,
-    toggleActivity,
     addActivity,
+    submitActivityForReview,
+    approveActivity,
+    rejectActivity,
     setItemReserved,
     setItemReason,
     addOrder,

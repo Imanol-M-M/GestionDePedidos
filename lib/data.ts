@@ -1,3 +1,7 @@
+export type UserRole = 'supervisor' | 'operator'
+
+export type ActivityStatus = 'pending' | 'in_review' | 'approved' | 'rejected'
+
 export type Activity = {
   id: string
   title: string
@@ -5,8 +9,22 @@ export type Activity = {
   date: string
   time: string
   priority: 'low' | 'medium' | 'high'
-  done: boolean
+  status: ActivityStatus
+  /** Responsable asignado ('Equipo' o nombre del trabajador) */
+  assignedTo: string
+  createdBy: string
+  createdAt: string
+  /** Datos de ejecución cuando el operador la marca como realizada */
+  completedBy?: string
+  completedAt?: string
+  completionNote?: string
+  /** Datos de revisión por parte de un supervisor */
+  reviewedBy?: string
+  reviewedAt?: string
+  reviewNote?: string
 }
+
+export const TEAM_MEMBERS = ['Equipo', 'Imanol', 'Sofía'] as const
 
 export type OrderItem = {
   id: string
@@ -26,14 +44,21 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled'
 
+export type OrderPriority = 'normal' | 'urgent' | 'event'
+export type DeliveryType = 'delivery' | 'pickup'
+
 export type Order = {
   id: string
   code: string
   client: string
+  phone?: string
+  deliveryType: DeliveryType
   address: string
   /** fecha de entrega programada en formato YYYY-MM-DD */
   dueDate: string
   dueTime: string
+  priority: OrderPriority
+  notes?: string
   items: OrderItem[]
   status: OrderStatus
   /** quién registró/creó el pedido y cuándo */
@@ -66,7 +91,15 @@ export type AppState = {
   orders: Order[]
 }
 
-export const UNIT_OPTIONS = ['paquetes','manojos','cajas', 'piezas', 'docenas', 'ramos', 'tallos'] as const
+export const UNIT_OPTIONS = [
+  'paquetes',
+  'manojos',
+  'cajas',
+  'piezas',
+  'docenas',
+  'ramos',
+  'tallos',
+] as const
 
 const today = new Intl.DateTimeFormat('es-MX', {
   weekday: 'long',
@@ -104,6 +137,21 @@ export function formatDueDate(date: string, time: string): string {
   return time ? `${datePart} · ${time}` : datePart
 }
 
+export type OrderTimeStatus = 'overdue' | 'soon' | 'today' | 'upcoming'
+
+/** Evalúa qué tan próxima o vencida está la entrega de un pedido activo. */
+export function getOrderTimeStatus(dueDate: string, dueTime: string): OrderTimeStatus {
+  if (!dueDate) return 'upcoming'
+  const due = new Date(`${dueDate}T${dueTime || '23:59'}`)
+  const now = new Date()
+  const diffMs = due.getTime() - now.getTime()
+
+  if (diffMs < 0) return 'overdue'
+  if (diffMs <= 2 * 60 * 60 * 1000) return 'soon' // 2 horas o menos
+  if (dueDate === todayISO) return 'today'
+  return 'upcoming'
+}
+
 export const seedState: AppState = {
   activities: [
     {
@@ -113,7 +161,14 @@ export const seedState: AppState = {
       date: todayISO,
       time: '07:00',
       priority: 'high',
-      done: true,
+      status: 'approved',
+      assignedTo: 'Sofía',
+      createdBy: 'Imanol',
+      createdAt: new Date().toISOString(),
+      completedBy: 'Sofía',
+      completedAt: new Date().toISOString(),
+      reviewedBy: 'Imanol',
+      reviewedAt: new Date().toISOString(),
     },
     {
       id: 'a2',
@@ -122,7 +177,10 @@ export const seedState: AppState = {
       date: todayISO,
       time: '08:30',
       priority: 'medium',
-      done: false,
+      status: 'pending',
+      assignedTo: 'Equipo',
+      createdBy: 'Imanol',
+      createdAt: new Date().toISOString(),
     },
     {
       id: 'a3',
@@ -131,7 +189,10 @@ export const seedState: AppState = {
       date: todayISO,
       time: '10:00',
       priority: 'high',
-      done: false,
+      status: 'pending',
+      assignedTo: 'Equipo',
+      createdBy: 'Imanol',
+      createdAt: new Date().toISOString(),
     },
     {
       id: 'a4',
@@ -140,7 +201,10 @@ export const seedState: AppState = {
       date: todayISO,
       time: '13:00',
       priority: 'medium',
-      done: false,
+      status: 'pending',
+      assignedTo: 'Equipo',
+      createdBy: 'Imanol',
+      createdAt: new Date().toISOString(),
     },
     {
       id: 'a5',
@@ -149,7 +213,10 @@ export const seedState: AppState = {
       date: todayISO,
       time: '17:30',
       priority: 'low',
-      done: false,
+      status: 'pending',
+      assignedTo: 'Equipo',
+      createdBy: 'Imanol',
+      createdAt: new Date().toISOString(),
     },
   ],
   orders: [
@@ -157,10 +224,15 @@ export const seedState: AppState = {
       id: 'o1',
       code: 'PED-1042',
       client: 'Florería La Rosa',
+      phone: '664 123 4567',
+      deliveryType: 'delivery',
       address: 'Av. Reforma 123, Col. Centro',
       dueDate: todayISO,
       dueTime: '11:00',
+      priority: 'urgent',
+      notes: 'Entregar hidratado en cubeta, preguntar por Sra. Martha.',
       status: 'pending',
+      createdBy: 'Imanol',
       partial: false,
       items: [
         { id: 'o1i1', name: 'Rosas rojas', quantity: 12, unit: 'docenas', reserved: true, reason: '' },
@@ -172,10 +244,15 @@ export const seedState: AppState = {
       id: 'o2',
       code: 'PED-1043',
       client: 'Eventos Primavera',
+      phone: '664 987 6543',
+      deliveryType: 'delivery',
       address: 'Calle Jardines 45, Col. Las Flores',
       dueDate: todayISO,
       dueTime: '14:30',
+      priority: 'event',
+      notes: 'Boda salón Jardines — revisar apertura de tulipanes.',
       status: 'pending',
+      createdBy: 'Imanol',
       partial: false,
       items: [
         { id: 'o2i1', name: 'Tulipanes amarillos', quantity: 30, unit: 'piezas', reserved: false, reason: '' },
@@ -188,10 +265,13 @@ export const seedState: AppState = {
       id: 'o3',
       code: 'PED-1044',
       client: 'Hotel Vista Verde',
-      address: 'Blvd. Costero 890',
+      deliveryType: 'pickup',
+      address: 'Recoge en bodega',
       dueDate: todayISO,
       dueTime: '16:00',
+      priority: 'normal',
       status: 'pending',
+      createdBy: 'Sofía',
       partial: false,
       items: [
         { id: 'o3i1', name: 'Orquídeas', quantity: 8, unit: 'piezas', reserved: false, reason: '' },

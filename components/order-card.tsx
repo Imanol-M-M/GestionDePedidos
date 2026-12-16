@@ -1,15 +1,21 @@
 'use client'
 
+import { useState } from 'react'
 import {
   CheckCircle2,
   Clock,
+  Flame,
   MapPin,
   PackageCheck,
+  Phone,
   ShieldCheck,
-  Truck,
+  Sparkles,
+  StickyNote,
+  Store,
   TriangleAlert,
+  Truck,
 } from 'lucide-react'
-import type { Order } from '@/lib/data'
+import { type Order, formatDueDate, getOrderTimeStatus } from '@/lib/data'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
@@ -17,7 +23,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
 
 type Props = {
   order: Order
@@ -28,8 +33,8 @@ type Props = {
   onValidate: (orderId: string) => void
   onReject: (orderId: string) => void
   onRequestCancellation: (orderId: string, reason: string) => void
-onValidateCancellation: (orderId: string) => void
-onRejectCancellation: (orderId: string) => void
+  onValidateCancellation: (orderId: string) => void
+  onRejectCancellation: (orderId: string) => void
 }
 
 export function OrderCard({
@@ -43,37 +48,49 @@ export function OrderCard({
   onRequestCancellation,
   onValidateCancellation,
   onRejectCancellation,
-  
 }: Props) {
   const [showCancelForm, setShowCancelForm] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
+
   const reservedCount = order.items.filter((it) => it.reserved).length
   const total = order.items.length
   const complete = reservedCount === total
   const progress = Math.round((reservedCount / total) * 100)
+
   const awaitingValidation = order.status === 'pending_validation'
   const editable = order.status === 'pending'
   const awaitingCancellation = order.status === 'pending_cancellation'
-  const canValidateCancellation =
-  awaitingCancellation &&
-  order.cancelRequestedBy !== currentUser
-  
+  const canValidateCancellation = awaitingCancellation && order.cancelRequestedBy !== currentUser
+
   const missingItems = order.items.filter((it) => !it.reserved)
   const reasonsMissing = missingItems.some((it) => it.reason.trim().length === 0)
-  // No se puede validar la propia entrega: la valida otro usuario.
   const canValidate = awaitingValidation && order.requestedBy !== currentUser
 
+  const timeStatus = getOrderTimeStatus(order.dueDate, order.dueTime)
+  const isPickup = order.deliveryType === 'pickup'
+
   return (
-    <Card className="overflow-hidden">
+    <Card
+      className={cn(
+        'overflow-hidden',
+        timeStatus === 'overdue' && editable && 'border-destructive/50',
+      )}
+    >
       <CardHeader className="gap-3 border-b border-border bg-secondary/50">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-xs font-medium text-primary">{order.code}</span>
+
+              {/* Estado operativo */}
               {awaitingValidation ? (
                 <Badge className="gap-1 bg-amber-500 text-white">
                   <ShieldCheck className="size-3" aria-hidden="true" />
                   Por validar
+                </Badge>
+              ) : awaitingCancellation ? (
+                <Badge variant="destructive" className="gap-1">
+                  Cancelación pendiente
                 </Badge>
               ) : complete ? (
                 <Badge className="gap-1 bg-primary text-primary-foreground">
@@ -86,19 +103,85 @@ export function OrderCard({
                   En preparación
                 </Badge>
               )}
+
+              {/* Prioridad del pedido */}
+              {order.priority === 'event' && (
+                <Badge className="gap-1 bg-purple-600 text-white">
+                  <Sparkles className="size-3" aria-hidden="true" />
+                  Evento
+                </Badge>
+              )}
+              {order.priority === 'urgent' && (
+                <Badge variant="destructive" className="gap-1">
+                  <Flame className="size-3" aria-hidden="true" />
+                  Urgente
+                </Badge>
+              )}
+
+              {/* Semáforo de tiempo */}
+              {timeStatus === 'overdue' && (
+                <Badge variant="destructive" className="gap-1">
+                  <Clock className="size-3" aria-hidden="true" />
+                  Vencido
+                </Badge>
+              )}
+              {timeStatus === 'soon' && (
+                <Badge className="gap-1 bg-amber-500 text-white">
+                  <Clock className="size-3" aria-hidden="true" />
+                  Sale pronto
+                </Badge>
+              )}
             </div>
-            <h3 className="mt-1 truncate text-base font-semibold text-foreground">{order.client}</h3>
+
+            <h3 className="mt-1.5 truncate text-base font-semibold text-foreground">
+              {order.client}
+            </h3>
+
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
-                <MapPin className="size-3.5" aria-hidden="true" />
-                {order.address || 'Sin dirección'}
+                {isPickup ? (
+                  <>
+                    <Store className="size-3.5 text-primary" aria-hidden="true" />
+                    <span className="font-medium text-foreground">Recoge en bodega</span>
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                    {order.address || 'Sin dirección'}
+                  </>
+                )}
               </span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="size-3.5" aria-hidden="true" />
-                Entrega {order.dueTime}
+
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1',
+                  timeStatus === 'overdue' && 'font-semibold text-destructive',
+                  timeStatus === 'soon' && 'font-semibold text-amber-700',
+                )}
+              >
+                <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                {formatDueDate(order.dueDate, order.dueTime)}
               </span>
+
+              {order.phone && (
+                <a
+                  href={`tel:${order.phone.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+                >
+                  <Phone className="size-3.5 shrink-0" aria-hidden="true" />
+                  {order.phone}
+                </a>
+              )}
             </div>
+
+            {order.notes && (
+              <div className="mt-2 flex items-start gap-1.5 rounded-md border border-border bg-background/80 px-2.5 py-1.5 text-xs text-foreground">
+                <StickyNote className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span>{order.notes}</span>
+              </div>
+            )}
           </div>
+
           <div className="shrink-0 text-right">
             <p className="text-sm font-semibold text-foreground">
               {reservedCount}/{total}
@@ -133,19 +216,16 @@ export function OrderCard({
             </p>
           </div>
         )}
+
         {awaitingCancellation && (
           <div className="border-b border-border bg-destructive/10 p-3">
             <p className="text-sm font-semibold text-destructive">
               Cancelación pendiente de validación
             </p>
-
             <p className="mt-1 text-xs text-muted-foreground">
               Solicitada por {order.cancelRequestedBy}
             </p>
-
-            <p className="mt-2 text-sm text-foreground">
-              Motivo: {order.cancelReason}
-            </p>
+            <p className="mt-2 text-sm text-foreground">Motivo: {order.cancelReason}</p>
           </div>
         )}
 
@@ -235,58 +315,65 @@ export function OrderCard({
               variant={complete ? 'default' : 'secondary'}
             >
               <Truck className="size-4" aria-hidden="true" />
-              {complete ? 'Entregar pedido completo' : 'Entregar parcialmente'}
+              {complete
+                ? isPickup
+                  ? 'Entregar en bodega (completo)'
+                  : 'Entregar pedido completo'
+                : 'Entregar parcialmente'}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => setShowCancelForm(true)}
-            >
-              Cancelar pedido
-            </Button>
+
+            {!showCancelForm && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setShowCancelForm(true)}
+              >
+                Cancelar pedido
+              </Button>
+            )}
+
             {showCancelForm && (
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <Label htmlFor={`cancel-${order.id}`}>
-                Motivo de cancelación
-              </Label>
+              <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                <Label htmlFor={`cancel-${order.id}`}>Motivo de cancelación</Label>
 
-              <Textarea
-                id={`cancel-${order.id}`}
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Escribe por qué se solicita cancelar este pedido..."
-                rows={3}
-              />
+                <Textarea
+                  id={`cancel-${order.id}`}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Escribe por qué se solicita cancelar este pedido..."
+                  rows={3}
+                />
 
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => {
-                    setShowCancelForm(false)
-                    setCancelReason('')
-                  }}
-                >
-                  Volver
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setShowCancelForm(false)
+                      setCancelReason('')
+                    }}
+                  >
+                    Volver
+                  </Button>
 
-                <Button
-                  type="button"
-                  className="flex-1"
-                  disabled={!cancelReason.trim()}
-                  onClick={() => {
-                    onRequestCancellation(order.id, cancelReason)
-                    setCancelReason('')
-                    setShowCancelForm(false)
-                  }}
-                >
-                  Solicitar cancelación
-                </Button>
+                  <Button
+                    type="button"
+                    className="flex-1"
+                    disabled={!cancelReason.trim()}
+                    onClick={() => {
+                      onRequestCancellation(order.id, cancelReason)
+                      setCancelReason('')
+                      setShowCancelForm(false)
+                    }}
+                  >
+                    Solicitar cancelación
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+
             {!complete && (
               <p className="text-center text-xs text-muted-foreground">
                 {reasonsMissing
@@ -308,11 +395,7 @@ export function OrderCard({
                 <ShieldCheck className="size-4" aria-hidden="true" />
                 Validar entrega
               </Button>
-              <Button
-                onClick={() => onReject(order.id)}
-                variant="outline"
-                className="flex-1"
-              >
+              <Button onClick={() => onReject(order.id)} variant="outline" className="flex-1">
                 Rechazar
               </Button>
             </div>
@@ -323,36 +406,36 @@ export function OrderCard({
             )}
           </>
         )}
+
         {awaitingCancellation && (
-        <>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              onClick={() => onValidateCancellation(order.id)}
-              disabled={!canValidateCancellation}
-              className="flex-1"
-            >
-              Validar cancelación
-            </Button>
+          <>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                onClick={() => onValidateCancellation(order.id)}
+                disabled={!canValidateCancellation}
+                className="flex-1"
+              >
+                Validar cancelación
+              </Button>
 
-            <Button
-              type="button"
-              onClick={() => onRejectCancellation(order.id)}
-              variant="outline"
-              className="flex-1"
-            >
-              Rechazar
-            </Button>
-          </div>
+              <Button
+                type="button"
+                onClick={() => onRejectCancellation(order.id)}
+                variant="outline"
+                className="flex-1"
+              >
+                Rechazar
+              </Button>
+            </div>
 
-          {!canValidateCancellation && (
-            <p className="text-center text-xs text-muted-foreground">
-              No puedes validar tu propia cancelación.
-              Pide a otro usuario que inicie sesión y la valide.
-            </p>
-          )}
-        </>
-      )}
+            {!canValidateCancellation && (
+              <p className="text-center text-xs text-muted-foreground">
+                No puedes validar tu propia cancelación. Pide a otro usuario que inicie sesión y la valide.
+              </p>
+            )}
+          </>
+        )}
       </CardFooter>
     </Card>
   )

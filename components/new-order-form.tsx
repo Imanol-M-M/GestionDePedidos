@@ -2,7 +2,12 @@
 
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { UNIT_OPTIONS, todayISO } from '@/lib/data'
+import {
+  type DeliveryType,
+  type OrderPriority,
+  UNIT_OPTIONS,
+  todayISO,
+} from '@/lib/data'
 import type { NewOrderInput } from '@/hooks/use-app-data'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,10 +28,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 
 type DraftItem = { name: string; quantity: string; unit: string }
 
-const emptyItem = (): DraftItem => ({ name: '', quantity: '1', unit: 'piezas' })
+const emptyItem = (): DraftItem => ({ name: '', quantity: '1', unit: 'manojos' })
 
 type Props = {
   onCreate: (input: NewOrderInput) => void
@@ -35,17 +41,25 @@ type Props = {
 export function NewOrderForm({ onCreate }: Props) {
   const [open, setOpen] = useState(false)
   const [client, setClient] = useState('')
+  const [phone, setPhone] = useState('')
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('delivery')
   const [address, setAddress] = useState('')
   const [dueDate, setDueDate] = useState(todayISO)
   const [dueTime, setDueTime] = useState('')
+  const [priority, setPriority] = useState<OrderPriority>('normal')
+  const [notes, setNotes] = useState('')
   const [items, setItems] = useState<DraftItem[]>([emptyItem()])
   const [error, setError] = useState('')
 
   function reset() {
     setClient('')
+    setPhone('')
+    setDeliveryType('delivery')
     setAddress('')
     setDueDate(todayISO)
     setDueTime('')
+    setPriority('normal')
+    setNotes('')
     setItems([emptyItem()])
     setError('')
   }
@@ -73,15 +87,22 @@ export function NewOrderForm({ onCreate }: Props) {
       .filter((it) => it.name.length > 0)
 
     if (!client.trim()) return setError('Escribe el nombre del cliente.')
+    if (deliveryType === 'delivery' && !address.trim()) {
+      return setError('Indica la dirección de entrega a domicilio.')
+    }
     if (!dueDate) return setError('Indica la fecha de entrega.')
     if (!dueTime) return setError('Indica la hora de entrega.')
     if (cleanItems.length === 0) return setError('Agrega al menos un producto con nombre.')
 
     onCreate({
       client,
+      phone,
+      deliveryType,
       address,
       dueDate,
       dueTime,
+      priority,
+      notes,
       items: cleanItems,
     })
     reset()
@@ -97,52 +118,105 @@ export function NewOrderForm({ onCreate }: Props) {
       }}
     >
       <DialogTrigger
-      render={
-        <Button className="gap-1.5">
-        <Plus className="size-4" aria-hidden="true" />
-         Nuevo pedido
-        </Button>
+        render={
+          <Button className="gap-1.5">
+            <Plus className="size-4" aria-hidden="true" />
+            Nuevo pedido
+          </Button>
         }
       />
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Cargar nuevo pedido</DialogTitle>
           <DialogDescription>
-            Registra un pedido de cliente para prepararlo con su checklist de productos.
+            Registra los datos del cliente, horario de salida y lista de flores/follajes.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="order-client">Cliente</Label>
-            <Input
-              id="order-client"
-              value={client}
-              onChange={(e) => setClient(e.target.value)}
-              placeholder="Ej. Florería La Rosa"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="order-client">Cliente / Florería</Label>
+              <Input
+                id="order-client"
+                value={client}
+                onChange={(e) => setClient(e.target.value)}
+                placeholder="Ej. Florería La Rosa"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="order-phone">Teléfono de contacto (opcional)</Label>
+              <Input
+                id="order-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Ej. 664 123 4567"
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="order-delivery-type">Modalidad de entrega</Label>
+              <Select
+                value={deliveryType}
+                onValueChange={(v) => {
+                  if (v === 'delivery' || v === 'pickup') setDeliveryType(v)
+                }}
+              >
+                <SelectTrigger id="order-delivery-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="delivery">Envío a domicilio</SelectItem>
+                  <SelectItem value="pickup">Recoge en bodega</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="order-priority">Tipo / Prioridad</Label>
+              <Select
+                value={priority}
+                onValueChange={(v) => {
+                  if (v === 'normal' || v === 'urgent' || v === 'event') setPriority(v)
+                }}
+              >
+                <SelectTrigger id="order-priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="normal">Normal (Ruta regular)</SelectItem>
+                  <SelectItem value="urgent">Urgente (Salida inmediata)</SelectItem>
+                  <SelectItem value="event">Evento especial (Boda / XV)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {deliveryType === 'delivery' && (
             <div className="space-y-1.5">
               <Label htmlFor="order-address">Dirección de entrega</Label>
               <Input
                 id="order-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Calle, número, colonia"
+                placeholder="Calle, número, colonia y referencias"
               />
             </div>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='space-y-1.5'>
-                <label htmlFor='order-date'>Fecha de entrega</label>
-                <input
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="order-date">Fecha de entrega</Label>
+              <Input
                 id="order-date"
-                type='date'
+                type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                ></input>
-              </div>
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="order-time">Hora de entrega</Label>
@@ -155,12 +229,23 @@ export function NewOrderForm({ onCreate }: Props) {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="order-notes">Indicaciones especiales (opcional)</Label>
+            <Textarea
+              id="order-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ej. Entregar hidratado en cubeta, preguntar por recepción..."
+              rows={2}
+            />
+          </div>
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Productos</Label>
+              <Label>Productos del pedido</Label>
               <Button type="button" variant="ghost" size="sm" onClick={addItem} className="gap-1.5">
                 <Plus className="size-4" aria-hidden="true" />
-                Agregar
+                Agregar línea
               </Button>
             </div>
 
@@ -169,7 +254,7 @@ export function NewOrderForm({ onCreate }: Props) {
                 <li key={index} className="flex items-end gap-2 rounded-lg border border-border p-2.5">
                   <div className="min-w-0 flex-1 space-y-1">
                     <Label htmlFor={`item-name-${index}`} className="text-xs text-muted-foreground">
-                      Producto
+                      Variedad / Producto
                     </Label>
                     <Input
                       id={`item-name-${index}`}
@@ -193,7 +278,11 @@ export function NewOrderForm({ onCreate }: Props) {
                   <div className="w-28 space-y-1">
                     <Label className="text-xs text-muted-foreground">Unidad</Label>
                     <Select
-                      value={item.unit} onValueChange={(v) => {if (v !== null) {updateItem(index, { unit: v })}}}>
+                      value={item.unit}
+                      onValueChange={(v) => {
+                        if (v !== null) updateItem(index, { unit: v })
+                      }}
+                    >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
