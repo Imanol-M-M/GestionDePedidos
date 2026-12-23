@@ -104,6 +104,7 @@ export function NewOrderForm({ onCreate }: Props) {
       priority,
       notes,
       items: cleanItems,
+   
     })
     reset()
     setOpen(false)

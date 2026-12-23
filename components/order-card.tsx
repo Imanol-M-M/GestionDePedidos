@@ -23,6 +23,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import {MessageCircle} from "lucide-react"
 
 type Props = {
   order: Order
@@ -68,6 +69,14 @@ export function OrderCard({
 
   const timeStatus = getOrderTimeStatus(order.dueDate, order.dueTime)
   const isPickup = order.deliveryType === 'pickup'
+
+  /*helper del enlace a WhatsApp   */
+  const cleanPhone = order.phone?.replace(/\D/g, '') ?? ''
+  const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone
+  const waText = encodeURIComponent(
+    `Hola ${order.client}, le contactamos de Girasoles y Follajes de la Baja sobre su pedido ${order.code}.`,
+  )
+  const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${waText}` : null
 
   return (
     <Card
@@ -164,15 +173,27 @@ export function OrderCard({
               </span>
 
               {order.phone && (
-                <a
-                  href={`tel:${order.phone.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-                >
-                  <Phone className="size-3.5 shrink-0" aria-hidden="true" />
-                  {order.phone}
-                </a>
+                <div className="inline-flex flex-wrap items-center gap-3">
+                  <a
+                    href={`tel:${cleanPhone}`}
+                    className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+                  >
+                    <Phone className="size-3.5 shrink-0" aria-hidden="true" />
+                    {order.phone}
+                  </a>
+                  {waUrl && (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-emerald-700 underline-offset-2 hover:underline"
+                    >
+                      <MessageCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                      WhatsApp
+                    </a>
+                  )}
+                </div>
               )}
-            </div>
 
             {order.notes && (
               <div className="mt-2 flex items-start gap-1.5 rounded-md border border-border bg-background/80 px-2.5 py-1.5 text-xs text-foreground">
@@ -181,6 +202,7 @@ export function OrderCard({
               </div>
             )}
           </div>
+        </div>
 
           <div className="shrink-0 text-right">
             <p className="text-sm font-semibold text-foreground">

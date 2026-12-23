@@ -2,6 +2,8 @@ export type UserRole = 'supervisor' | 'operator'
 
 export type ActivityStatus = 'pending' | 'in_review' | 'approved' | 'rejected'
 
+export type OrderSource = "manual" | "whatsapp"
+
 export type Activity = {
   id: string
   title: string
@@ -84,6 +86,8 @@ export type Order = {
   /** trabajador que validó la cancelación y cuándo */
   cancelledBy?: string
   cancelledAt?: string
+
+  source?: OrderSource
 }
 
 export type AppState = {

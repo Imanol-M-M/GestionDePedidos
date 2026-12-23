@@ -11,6 +11,7 @@ import {
   seedState,
 } from '@/lib/data'
 
+
 const STORAGE_KEY = 'floraapp-state-v4'
 
 function uid(prefix: string): string {
@@ -188,22 +189,23 @@ export function useAppData() {
         reason: '',
       }))
       const order: Order = {
-        id: uid('o'),
-        code: `PED-${maxCode + 1}`,
-        client: input.client.trim(),
-        phone: input.phone?.trim() || undefined,
-        deliveryType: input.deliveryType,
-        address: input.deliveryType === 'pickup' ? 'Recoge en bodega' : input.address.trim(),
-        dueDate: input.dueDate,
-        dueTime: input.dueTime,
-        priority: input.priority,
-        notes: input.notes?.trim() || undefined,
-        status: 'pending',
-        partial: false,
-        createdBy,
-        createdAt: new Date().toISOString(),
-        items,
-      }
+  id: uid('o'),
+  code: `PED-${maxCode + 1}`,
+  client: input.client.trim(),
+  phone: input.phone?.trim() || undefined,
+  deliveryType: input.deliveryType,
+  address: input.deliveryType === 'pickup' ? 'Recoge en bodega' : input.address.trim(),
+  dueDate: input.dueDate,
+  dueTime: input.dueTime,
+  priority: input.priority,
+  notes: input.notes?.trim() || undefined,
+  status: 'pending',
+  partial: false,
+  source: 'manual', 
+  createdBy,
+  createdAt: new Date().toISOString(),
+  items,
+}
       return { ...prev, orders: [order, ...prev.orders] }
     })
   }, [])
